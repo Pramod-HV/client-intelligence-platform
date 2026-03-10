@@ -1,0 +1,63 @@
+# ─────────────────────────────────────────────────────────────
+# Client Intelligence & Proposal Automation Platform (CIP)
+# Backend Dependencies — v5.1 (current)
+# Install: pip install -r requirements.txt
+# Python: 3.11+ / 3.13 (tested on both)
+# ─────────────────────────────────────────────────────────────
+
+# ── Web Framework ─────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
+# ── Data Validation ───────────────────────────────────────────
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+
+# ── Machine Learning / Data Science ──────────────────────────
+scikit-learn>=1.4.0
+numpy>=1.26.0
+pandas>=2.1.0
+joblib>=1.3.0
+scipy>=1.13.0
+
+# ── RAG / Vector Store / Embeddings ──────────────────────────
+chromadb>=0.5.0
+sentence-transformers>=3.0.0
+
+# ── LangChain / LangGraph (Agent Pipeline) ───────────────────
+langchain>=0.2.6
+langchain-community>=0.2.6
+langgraph>=0.1.13
+
+# ── HTTP Client (Ollama integration) ─────────────────────────
+requests>=2.32.0
+httpx>=0.27.0
+
+# ── PDF Generation (Proposal PDF via reportlab) ───────────────
+reportlab>=4.0.0
+
+# ── PDF Parsing (Client requirements extraction) ─────────────
+pdfplumber>=0.10.0
+pypdf>=4.0.0
+
+# ── Environment & Config ──────────────────────────────────────
+python-dotenv>=1.0.0
+
+# ── Async & Utilities ────────────────────────────────────────
+aiofiles>=23.2.0
+tenacity>=8.4.0
+python-dateutil>=2.9.0
+
+# ── Testing ───────────────────────────────────────────────────
+pytest>=8.2.0
+pytest-asyncio>=0.23.0
+
+# ── Optional: Fine-tuning (only if you have GPU) ─────────────
+# torch>=2.3.0
+# transformers>=4.42.0
+# peft>=0.11.0
+# bitsandbytes>=0.43.0
+# datasets>=2.20.0
+# accelerate>=0.31.0
+# trl>=0.9.0

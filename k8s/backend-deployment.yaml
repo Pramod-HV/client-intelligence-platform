@@ -1,0 +1,142 @@
+---
+# k8s/backend-deployment.yaml
+# FastAPI Backend Deployment
+# Compatible with: k3s, Rancher-managed Kubernetes, standard K8s
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cip-backend
+  namespace: cip
+  labels:
+    app: cip-backend
+    app.kubernetes.io/name: client-intelligence-platform
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cip-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: cip-backend
+    spec:
+      # Use containerd-compatible image pull
+      imagePullSecrets: []  # Add registry secret name here if using private registry
+
+      initContainers:
+        # Wait for ChromaDB to be ready before starting backend
+        - name: wait-for-chromadb
+          image: busybox:1.36
+          command: ['sh', '-c', 'until nc -z chromadb-service 8000; do echo waiting for chromadb; sleep 3; done']
+
+        # Wait for Ollama to be ready
+        - name: wait-for-ollama
+          image: busybox:1.36
+          command: ['sh', '-c', 'until nc -z ollama-service 11434; do echo waiting for ollama; sleep 5; done']
+
+      containers:
+        - name: backend
+          image: your-registry/cip-backend:latest  # Replace with your registry
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+
+          env:
+            - name: OLLAMA_HOST
+              value: "http://ollama-service:11434"
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cip-secrets
+                  key: SECRET_KEY
+
+          envFrom:
+            - configMapRef:
+                name: cip-config
+
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "4Gi"
+
+          volumeMounts:
+            - name: model-storage
+              mountPath: /app/models
+            - name: chroma-data
+              mountPath: /app/chroma_data
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 5
+
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
+
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: cip-model-pvc
+        - name: chroma-data
+          persistentVolumeClaim:
+            claimName: chromadb-pvc
+
+      terminationGracePeriodSeconds: 30
+
+---
+# Backend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: cip
+  labels:
+    app: cip-backend
+spec:
+  selector:
+    app: cip-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+      protocol: TCP
+  type: ClusterIP
+
+---
+# PVC for ML model storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cip-model-pvc
+  namespace: cip
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: local-path  # Rancher k3s default; change for your cluster
+  resources:
+    requests:
+      storage: 5Gi

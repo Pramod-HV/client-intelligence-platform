@@ -1,0 +1,244 @@
+---
+# k8s/vector-db-deployment.yaml
+# ChromaDB Vector Database Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chromadb
+  namespace: cip
+  labels:
+    app: chromadb
+    app.kubernetes.io/name: client-intelligence-platform
+    app.kubernetes.io/component: vector-db
+spec:
+  replicas: 1  # ChromaDB persistent client - single instance
+  selector:
+    matchLabels:
+      app: chromadb
+  strategy:
+    type: Recreate  # Needed for single-instance persistent storage
+  template:
+    metadata:
+      labels:
+        app: chromadb
+    spec:
+      containers:
+        - name: chromadb
+          image: chromadb/chroma:0.5.3
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+
+          env:
+            - name: IS_PERSISTENT
+              value: "TRUE"
+            - name: PERSIST_DIRECTORY
+              value: "/chroma/chroma"
+            - name: ANONYMIZED_TELEMETRY
+              value: "FALSE"
+            - name: CHROMA_SERVER_HOST
+              value: "0.0.0.0"
+            - name: CHROMA_SERVER_HTTP_PORT
+              value: "8000"
+
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
+
+          volumeMounts:
+            - name: chroma-storage
+              mountPath: /chroma/chroma
+
+          livenessProbe:
+            httpGet:
+              path: /api/v1/heartbeat
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /api/v1/heartbeat
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+
+      volumes:
+        - name: chroma-storage
+          persistentVolumeClaim:
+            claimName: chromadb-pvc
+
+---
+# ChromaDB Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: chromadb-service
+  namespace: cip
+  labels:
+    app: chromadb
+spec:
+  selector:
+    app: chromadb
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+  type: ClusterIP
+
+---
+# ChromaDB PVC
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: chromadb-pvc
+  namespace: cip
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path  # k3s default; update for your cluster
+  resources:
+    requests:
+      storage: 20Gi
+
+---
+# k8s/ollama-deployment.yaml
+# Ollama Local LLM Inference Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  namespace: cip
+  labels:
+    app: ollama
+    app.kubernetes.io/name: client-intelligence-platform
+    app.kubernetes.io/component: llm-inference
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ollama
+  strategy:
+    type: Recreate  # Single instance for GPU model loading
+  template:
+    metadata:
+      labels:
+        app: ollama
+    spec:
+      # Uncomment for GPU node scheduling
+      # nodeSelector:
+      #   gpu: "true"
+      # tolerations:
+      #   - key: nvidia.com/gpu
+      #     operator: Exists
+      #     effect: NoSchedule
+
+      initContainers:
+        # Pull the Mistral model on startup if not cached
+        - name: pull-model
+          image: ollama/ollama:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              ollama serve &
+              sleep 10
+              ollama pull mistral
+              echo "Model ready"
+          volumeMounts:
+            - name: ollama-storage
+              mountPath: /root/.ollama
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+
+      containers:
+        - name: ollama
+          image: ollama/ollama:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 11434
+              name: http
+
+          env:
+            - name: OLLAMA_MODELS
+              value: "/root/.ollama/models"
+            - name: OLLAMA_HOST
+              value: "0.0.0.0"
+            # Uncomment for GPU support
+            # - name: NVIDIA_VISIBLE_DEVICES
+            #   value: "all"
+
+          resources:
+            requests:
+              cpu: "1000m"
+              memory: "4Gi"
+            limits:
+              cpu: "4000m"
+              memory: "8Gi"
+              # Uncomment for GPU:
+              # nvidia.com/gpu: "1"
+
+          volumeMounts:
+            - name: ollama-storage
+              mountPath: /root/.ollama
+
+          livenessProbe:
+            httpGet:
+              path: /api/tags
+              port: 11434
+            initialDelaySeconds: 120  # Allow time for model loading
+            periodSeconds: 30
+            failureThreshold: 5
+
+          readinessProbe:
+            httpGet:
+              path: /api/tags
+              port: 11434
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            failureThreshold: 10
+
+      volumes:
+        - name: ollama-storage
+          persistentVolumeClaim:
+            claimName: ollama-model-pvc
+
+---
+# Ollama Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-service
+  namespace: cip
+  labels:
+    app: ollama
+spec:
+  selector:
+    app: ollama
+  ports:
+    - name: http
+      port: 11434
+      targetPort: 11434
+  type: ClusterIP
+
+---
+# Ollama PVC (stores downloaded models - large!)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-model-pvc
+  namespace: cip
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 40Gi  # Mistral 7B is ~4GB in 4-bit; allow room for multiple models

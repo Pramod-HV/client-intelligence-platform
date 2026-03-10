@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.env
+
+# ML / Data
+backend/models/*.joblib
+backend/chroma_data/
+backend/fine_tuning/adapters/
+backend/fine_tuning/data/*.jsonl
+
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
+
+# Docker
+*.tar
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+backend/.env
+backend/data/*.db
+frontend/.env.local

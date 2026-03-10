@@ -1,0 +1,22 @@
+---
+# k8s/configmap.yaml
+# Non-sensitive configuration for all services
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cip-config
+  namespace: cip
+  labels:
+    app.kubernetes.io/name: client-intelligence-platform
+    app.kubernetes.io/managed-by: kubectl
+data:
+  OLLAMA_MODEL: "mistral"
+  OLLAMA_TIMEOUT: "120"
+  OLLAMA_ENABLED: "true"
+  CHROMA_HOST: "chromadb-service"
+  CHROMA_PORT: "8000"
+  CHROMA_PERSIST_DIR: "/app/chroma_data"
+  EMBEDDING_MODEL: "all-MiniLM-L6-v2"
+  ML_MODEL_PATH: "/app/models/risk_model.joblib"
+  LOG_LEVEL: "INFO"
+  NEXT_PUBLIC_API_BASE_URL: "http://backend-service:8000/api/v1"

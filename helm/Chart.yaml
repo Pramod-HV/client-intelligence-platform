@@ -1,0 +1,16 @@
+name: client-intelligence-platform
+description: AI-powered project analysis and proposal automation platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+keywords:
+  - ai
+  - langchain
+  - langgraph
+  - proposal-automation
+  - consulting
+
+maintainers:
+  - name: Platform Team
+    email: platform@yourcompany.com

@@ -1,0 +1,80 @@
+---
+# k8s/frontend-deployment.yaml
+# Next.js Frontend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cip-frontend
+  namespace: cip
+  labels:
+    app: cip-frontend
+    app.kubernetes.io/name: client-intelligence-platform
+    app.kubernetes.io/component: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cip-frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: cip-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: your-registry/cip-frontend:latest  # Replace with your registry
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+              name: http
+
+          env:
+            - name: NEXT_PUBLIC_API_BASE_URL
+              value: "http://backend-service:8000/api/v1"
+            - name: NODE_ENV
+              value: "production"
+
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 30
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+---
+# Frontend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: cip
+  labels:
+    app: cip-frontend
+spec:
+  selector:
+    app: cip-frontend
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+  type: ClusterIP

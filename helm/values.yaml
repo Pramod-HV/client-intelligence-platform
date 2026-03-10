@@ -1,0 +1,78 @@
+# helm/values.yaml
+# Default values for client-intelligence-platform Helm chart.
+# Override with: helm install cip . -f custom-values.yaml
+
+global:
+  namespace: cip
+  imageRegistry: "your-registry"  # Replace with your registry
+  imagePullPolicy: Always
+
+backend:
+  image:
+    name: cip-backend
+    tag: latest
+  replicas: 2
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+  storage:
+    modelPvc:
+      size: 5Gi
+      storageClass: local-path
+
+frontend:
+  image:
+    name: cip-frontend
+    tag: latest
+  replicas: 2
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+chromadb:
+  image: chromadb/chroma
+  tag: "0.5.3"
+  storage:
+    size: 20Gi
+    storageClass: local-path
+
+ollama:
+  image: ollama/ollama
+  tag: latest
+  model: mistral
+  storage:
+    size: 40Gi
+    storageClass: local-path
+  resources:
+    requests:
+      cpu: "1000m"
+      memory: "4Gi"
+    limits:
+      cpu: "4000m"
+      memory: "8Gi"
+  gpu:
+    enabled: false
+    count: 1
+
+ingress:
+  enabled: true
+  host: cip.yourdomain.com
+  tls:
+    enabled: false
+    secretName: cip-tls-secret
+
+config:
+  ollamaModel: mistral
+  embeddingModel: all-MiniLM-L6-v2
+  logLevel: INFO
+
+secrets:
+  secretKey: "change-this-in-production"
